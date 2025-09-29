@@ -6328,7 +6328,7 @@ class Trajectory(object):
         mc_noise_std=1.0, geometric_uncert=False, filter_picks=True, calc_orbit=True, show_plots=True, \
         show_jacchia=False, save_results=True, gravity_correction=True, gravity_factor=1.0, \
         plot_all_spatial_residuals=False, plot_file_type='png', traj_id=None, reject_n_sigma_outliers=3, 
-        mc_cores=None, fixed_times=None, mc_runs_max=None, enable_OSM_plot=False, los_restarts=0, \
+        mc_cores=None, fixed_times=None, mc_runs_max=None, enable_OSM_plot=False, lowvel=False, los_restarts=0, \
         save_kml=False, kml_measured=False, air_rotation=True, drag_fit_timing=True, \
         pre_atm_correction=True, drag_max_iter=DRAG_TRAJ_MAX_ITER, drag_dt_tol=DRAG_TRAJ_DT_TOL, \
         drag_penalty=1.0, drag_gap_penalty=1.0, drag_n_knots=None, drag_max_k0=DRAG_TRAJ_MAX_K0, \
@@ -6458,6 +6458,7 @@ class Trajectory(object):
                 of Bennett's formula is the one the ECSV file gives (ObservedPoints.refraction_scale,
                 CroatianMeteorNetwork/RMS#1239), otherwise the one of the air density at the station's
                 height. Not done by the 'angles' fit. True by default.
+            lowvel: [bool] Restric the range to lower velocities and ignore the check for computable geocentric orbit
 
         """
 
@@ -6477,6 +6478,9 @@ class Trajectory(object):
 
         # If verbose True, results and status messages will be printed out, otherwise they will be suppressed
         self.verbose = verbose
+
+        # If lowvel True, velocities higher than 12 km/s will be rejected and trajectories that have non-computable geocentric orbits will be allowed
+        self.lowvel = lowvel
 
         # Fixed part from the beginning of the meteor on which the initial velocity estimation using the 
         #   sliding fit will start

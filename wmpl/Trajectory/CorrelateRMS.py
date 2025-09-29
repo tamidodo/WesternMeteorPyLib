@@ -1802,6 +1802,9 @@ contain data folders. Data folders should have FTPdetectinfo files together with
     arg_parser.add_argument('--radec_at_ref', \
         help="Legacy and incorrect, only to reproduce older solutions. Convert every point's R.A./Dec. to azimuth/altitude at the reference time, as before this option existed, instead of at the time each was computed, which rotates each line of sight by the Earth's rotation since the reference time.", \
         action="store_true")
+    
+    arg_parser.add_argument("--lowvel", type=bool, default=False, 
+        help="Tammy's changes to search for and process lower velocity events without geocentric solutions")
 
     # Parse the command line arguments
     cml_args = arg_parser.parse_args()
@@ -1881,6 +1884,9 @@ contain data folders. Data folders should have FTPdetectinfo files together with
     trajectory_constraints.max_stations = max_stations
     trajectory_constraints.drag_fit_timing = {'auto': 'auto', 'on': True, 'off': False}[cml_args.dragfit]
     trajectory_constraints.drag_initial_velocity_method = cml_args.drag_initial_velocity_method
+    trajectory_constraints.lowvel = cml_args.lowvel
+    if cml_args.lowvel:
+        trajectory_constraints.v_avg_max = 12.0
 
     if cml_args.minerr is not None:
         trajectory_constraints.min_arcsec_err = cml_args.minerr
