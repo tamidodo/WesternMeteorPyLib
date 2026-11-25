@@ -2694,8 +2694,8 @@ def calcMCUncertainties(traj_list, traj_best):
         meteor_pos_z = np.std([traj.orbit.meteor_pos[2] for traj in orb_list])
         meteor_pos_z_ci = confidenceInterval([traj.orbit.meteor_pos[2] for traj in orb_list], un.ci)
 
-        un.meteor_pos = np.array([meteor_pos_x, meteor_pos_y, meteor_pos_z])
-        un.meteor_pos_ci = np.array([meteor_pos_x_ci, meteor_pos_y_ci, meteor_pos_z_ci])
+            un.meteor_pos = np.array([meteor_pos_x, meteor_pos_y, meteor_pos_z])
+            un.meteor_pos_ci = np.array([meteor_pos_x_ci, meteor_pos_y_ci, meteor_pos_z_ci])
 
         # Zenith angles
         un.zc = np.std([traj.orbit.zc for traj in orb_list])
@@ -3011,7 +3011,7 @@ def trajNoiseGenerator(traj, noise_sigma):
 
 
 
-def checkMCTrajectories(mc_results, timing_res=np.inf, geometric_uncert=False):
+def checkMCTrajectories(mc_results, timing_res=np.inf, geometric_uncert=False, lowvel=False):
     """ Filter out MC computed trajectories and only return successful ones. 
     
     Arguments:
@@ -3022,6 +3022,8 @@ def checkMCTrajectories(mc_results, timing_res=np.inf, geometric_uncert=False):
         geometric_uncert: [bool] If True, all MC runs will be taken to estimate the uncertainty, not just
             the ones with the better cost function value than the pure geometric solution. Use this when
             the lag is not reliable.
+        lowvel: [bool] If True, keep solutions without a computable geocentric orbit (objects slower than
+            the escape velocity, e.g. satellite re-entries).
 
     Returns:
         [list] A filtered list of trajectories.
@@ -3040,9 +3042,11 @@ def checkMCTrajectories(mc_results, timing_res=np.inf, geometric_uncert=False):
     # Reject those solutions for which LoS angle minimization failed
     mc_results = [mc_traj for mc_traj in mc_results if mc_traj.los_mini_status == True]
 
-    # Reject those solutions for which the orbit could not be calculated
-    mc_results = [mc_traj for mc_traj in mc_results if (getattr(mc_traj, 'orbit', None) is not None) \
-        and (mc_traj.orbit.ra_g is not None) and (mc_traj.orbit.dec_g is not None)]
+    # Reject those solutions for which the orbit could not be calculated (below the escape velocity there is
+    # no geocentric orbit, so this check is skipped for low velocity objects)
+    if not lowvel:
+        mc_results = [mc_traj for mc_traj in mc_results if (getattr(mc_traj, 'orbit', None) is not None) \
+            and (mc_traj.orbit.ra_g is not None) and (mc_traj.orbit.dec_g is not None)]
 
     print("{:d} successful MC runs done...".format(len(mc_results)))
 
@@ -3225,7 +3229,9 @@ def monteCarloTrajectory(traj, mc_runs=None, mc_pick_multiplier=1, noise_sigma=1
 
     
     # Run the MC solutions
-    results_check_kwagrs = {"timing_res": traj.timing_res, "geometric_uncert": geometric_uncert}
+    lowvel = getattr(traj, "lowvel", False)
+    results_check_kwagrs = {"timing_res": traj.timing_res, "geometric_uncert": geometric_uncert,
+        "lowvel": lowvel}
     mc_results = parallelComputeGenerator(traj_generator, _MCTrajSolve, checkMCTrajectories, mc_runs, \
         results_check_kwagrs=results_check_kwagrs, n_proc=mc_cores, max_runs=max_runs)
 
@@ -3242,8 +3248,12 @@ def monteCarloTrajectory(traj, mc_runs=None, mc_pick_multiplier=1, noise_sigma=1
 
 
     # Add the original trajectory in the Monte Carlo results, if it is the one which has the best length match
-    if traj.orbit.ra_g is not None:
+    if (traj.orbit.ra_g is not None) or lowvel:
         mc_results.append(traj)
+
+    # Orbit-dependent statistics and plots need a geocentric orbit for every solution
+    orbits_ok = all((mc_traj.orbit is not None) and (mc_traj.orbit.ra_g is not None) \
+        for mc_traj in mc_results)
 
     
     ##########################################################################################################
@@ -3290,7 +3300,7 @@ def monteCarloTrajectory(traj, mc_runs=None, mc_pick_multiplier=1, noise_sigma=1
     ### PLOT RADIANT SPREAD (Vg color and length stddev) ###
     ##########################################################################################################
 
-    if (traj.orbit is not None) and plot_results:
+    if (traj.orbit is not None) and orbits_ok and plot_results:
 
         ra_g_list = np.array([traj_temp.orbit.ra_g for traj_temp in mc_results])
         dec_g_list = np.array([traj_temp.orbit.dec_g for traj_temp in mc_results])
@@ -3376,7 +3386,7 @@ def monteCarloTrajectory(traj, mc_runs=None, mc_pick_multiplier=1, noise_sigma=1
     ### PLOT ORBITAL ELEMENTS SPREAD ###
     ##########################################################################################################
 
-    if (traj.orbit is not None) and plot_results:
+    if (traj.orbit is not None) and orbits_ok and plot_results:
 
         a_list = np.array([traj_temp.orbit.a for traj_temp in mc_results])
         incl_list = np.array([traj_temp.orbit.i for traj_temp in mc_results])
