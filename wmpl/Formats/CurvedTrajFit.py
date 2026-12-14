@@ -735,7 +735,7 @@ if __name__ == "__main__":
     traj = loadPickle(*os.path.split(os.path.abspath(args.pickle_path)))
     if getattr(traj, "uncertainties", None) is None:
         ap.error("The pickle has no Monte Carlo uncertainties. Re-run PyLIG without --disablemc and use "
-                 "'Monte Carlo/<name>_mc_trajectory.pickle'.")
+                 "'Monte_Carlo/<name>_mc_trajectory.pickle'.")
     if args.ci_scale < 1:
         ap.error("--ci_scale must be an integer >= 1.")
     if args.tle_constrain and not (args.tle_file and args.norad_id):
